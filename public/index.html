@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Management</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 850px; margin: 30px auto; padding: 0 15px; }
+    form { display: grid; gap: 10px; margin-bottom: 25px; }
+    input, button { padding: 8px; font-size: 14px; }
+    .form-actions { display: flex; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    button.edit { background: #1976d2; color: #fff; border: none; padding: 6px 10px; cursor: pointer; margin-right: 5px; }
+    button.delete { background: #e53935; color: #fff; border: none; padding: 6px 10px; cursor: pointer; }
+    button.cancel { background: #757575; color: #fff; border: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Student Management</h2>
+
+  <form id="studentForm">
+    <input type="hidden" id="studentId" />
+    <input type="text" id="name" placeholder="Name" required />
+    <input type="text" id="roll_no" placeholder="Roll No" required />
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="text" id="course" placeholder="Course" required />
+    <div class="form-actions">
+      <button type="submit" id="submitBtn">Add Student</button>
+      <button type="button" class="cancel" id="cancelBtn" style="display: none;" onclick="resetForm()">Cancel</button>
+    </div>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Roll No</th>
+        <th>Email</th>
+        <th>Course</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="studentTable"></tbody>
+  </table>
+
+  <script>
+    const API_URL = "/api/students";
+    const form = document.getElementById("studentForm");
+    const tableBody = document.getElementById("studentTable");
+    const studentIdInput = document.getElementById("studentId");
+    const submitBtn = document.getElementById("submitBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+
+    let studentsCache = [];
+
+    async function loadStudents() {
+      const res = await fetch(API_URL);
+      const result = await res.json();
+      studentsCache = result.data || [];
+
+      tableBody.innerHTML = studentsCache.map(s => `
+        <tr>
+          <td>${s.id}</td>
+          <td>${s.name}</td>
+          <td>${s.roll_no}</td>
+          <td>${s.email}</td>
+          <td>${s.course}</td>
+          <td>
+            <button class="edit" onclick="startEdit(${s.id})">Edit</button>
+            <button class="delete" onclick="deleteStudent(${s.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function startEdit(id) {
+      const student = studentsCache.find(s => s.id === id);
+      if (!student) return;
+
+      studentIdInput.value = student.id;
+      document.getElementById("name").value = student.name;
+      document.getElementById("roll_no").value = student.roll_no;
+      document.getElementById("email").value = student.email;
+      document.getElementById("course").value = student.course;
+
+      submitBtn.textContent = "Update Student";
+      cancelBtn.style.display = "inline-block";
+    }
+
+    function resetForm() {
+      form.reset();
+      studentIdInput.value = "";
+      submitBtn.textContent = "Add Student";
+      cancelBtn.style.display = "none";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = studentIdInput.value;
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        roll_no: document.getElementById("roll_no").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        course: document.getElementById("course").value.trim()
+      };
+
+      const url = id ? `${API_URL}/${id}` : API_URL;
+      const method = id ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        resetForm();
+        loadStudents();
+      } else {
+        alert(data.message || "Error saving student");
+      }
+    });
+
+    async function deleteStudent(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      if (studentIdInput.value === String(id)) {
+        resetForm();
+      }
+      loadStudents();
+    }
+
+    loadStudents();
+  </script>
+</body>
+</html>
